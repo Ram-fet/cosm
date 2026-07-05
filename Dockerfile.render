@@ -1,0 +1,24 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Reverse image search is disabled on Render (ENABLE_IMAGE_SEARCH=false, set
+# in render.yaml) to fit free-tier RAM - api.py only imports torch/
+# sentence-transformers/numpy/Pillow lazily, inside the image-search code
+# path, which never runs here, so this lean requirements file skips them
+# entirely (~200MB image instead of ~2GB).
+COPY requirements-render.txt .
+RUN pip install --no-cache-dir -r requirements-render.txt
+
+COPY pipeline.py api.py tag_products.py schema.sql stores.json ./
+
+# Render's free tier has no persistent disk, so the data is baked into the
+# image at build time. To refresh it: re-run pipeline.py/tag_products.py
+# locally (or anywhere), commit the updated cosmetics.db, and redeploy.
+COPY cosmetics.db ./
+
+EXPOSE 8000
+
+# Render injects $PORT and routes traffic to it; default to 8000 for any
+# other use of this Dockerfile (routed through sh -c so the variable expands).
+CMD ["sh", "-c", "uvicorn api:app --host 0.0.0.0 --port ${PORT:-8000}"]

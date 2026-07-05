@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+*.log
+*.db-journal
+.claude/
+
+frontend/node_modules/
+frontend/dist/
+
+# cosmetics.db is intentionally tracked, not ignored - Dockerfile.render
+# bakes it into the Render deployment image (see render.yaml).
