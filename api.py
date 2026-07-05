@@ -50,6 +50,18 @@ _clip_model = None
 _embedding_cache = None  # (listing_ids, matrix[N,512]) - populated on first search
 
 
+@app.get("/")
+def root():
+    """Plain status response so the bare URL/health checks get a 200
+    instead of a 404 (there's no UI served here, just the JSON API)."""
+    return {
+        "status": "ok",
+        "service": "Cosmetics Price Comparison API",
+        "docs": "/docs",
+        "image_search_enabled": IMAGE_SEARCH_ENABLED,
+    }
+
+
 def get_conn():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row

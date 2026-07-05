@@ -5,6 +5,7 @@ services:
     dockerfilePath: ./Dockerfile.render
     dockerContext: .
     plan: free
+    healthCheckPath: /
     envVars:
       - key: ENABLE_IMAGE_SEARCH
         value: "false"
