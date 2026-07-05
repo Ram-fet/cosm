@@ -36,6 +36,50 @@ everything is isolated in the container.
   `--build-arg VITE_API_URL=...` (it's a Vite *build-time* env var, baked
   into the JS bundle - see `frontend/Dockerfile`).
 
+## Deploying to Render
+Repo: https://github.com/Ram-fet/cosm
+
+This deploys two services from `render.yaml` (a Render "Blueprint"):
+- **`algeria-cosmetics-api`** - a Docker web service built from
+  `Dockerfile.render`, *not* the main `Dockerfile`. It's a leaner image
+  (~315MB vs. ~2GB) that skips `torch`/`sentence-transformers` entirely and
+  bakes `cosmetics.db` straight into the image at build time, because:
+  - Render's free web service tier has ~512MB RAM - not enough headroom for
+    the CLIP model reverse image search needs, so `ENABLE_IMAGE_SEARCH=false`
+    is set and the frontend hides the photo-upload UI accordingly
+    (`GET /api/config`).
+  - Render's free tier has no persistent disk, so there's nowhere to
+    `docker compose run` the scraper against live storage - the DB is a
+    snapshot from whatever `cosmetics.db` was committed at deploy time.
+- **`algeria-cosmetics-web`** - a static site (free on any Render plan)
+  built from `frontend/`, with `VITE_API_URL` pointed at the API service.
+
+### Steps
+1. Push to GitHub (already done for this repo - `git push` picks up any
+   further changes, including a refreshed `cosmetics.db`).
+2. In the Render dashboard: **New > Blueprint**, connect this repo, and
+   Render will read `render.yaml` and propose both services.
+3. Service names must be globally unique across all of Render - if
+   `algeria-cosmetics-api`/`algeria-cosmetics-web` are already taken, Render
+   will ask you to rename them. If you do, update the two cross-references
+   in `render.yaml` (`CORS_ORIGINS` on the API, `VITE_API_URL` on the web
+   service) to match the actual assigned `*.onrender.com` URLs before/after
+   the first deploy, then redeploy the frontend (`VITE_API_URL` is
+   build-time, so it needs a rebuild, not just a restart, to take effect).
+4. Click **Apply**. First build is slower than Docker Compose locally would
+   suggest (~315MB image, cold free-tier resources) but no torch download.
+
+### Refreshing data on Render
+There's no server-side shell/cron on the free tier, so refresh the same way
+regardless of whether you deployed:
+```bash
+python pipeline.py --stores stores.json --db cosmetics.db
+python tag_products.py --db cosmetics.db
+git add cosmetics.db && git commit -m "Refresh scraped data" && git push
+```
+Render redeploys automatically on push (or trigger a manual deploy from the
+dashboard), rebaking the updated `cosmetics.db` into the next image.
+
 ## Setup (running locally instead of Docker)
 ```bash
 pip install -r requirements.txt
